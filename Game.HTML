@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rock Paper Scissors 3D</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            overflow: hidden;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: white;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #gameContainer {
+            position: relative;
+            flex: 1;
+            width: 100%;
+        }
+
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+
+        .score-board {
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 15px;
+            padding: 15px 25px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            display: flex;
+            gap: 30px;
+        }
+
+        .score-item {
+            text-align: center;
+        }
+
+        .score-label {
+            font-size: 1rem;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+
+        .score-value {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        .player-score {
+            color: #4cc9f0;
+        }
+
+        .computer-score {
+            color: #f72585;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            pointer-events: none;
+        }
+
+        .choice-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(5px);
+            pointer-events: auto;
+        }
+
+        .choice-btn:hover {
+            transform: translateY(-5px) scale(1.1);
+            background: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+        }
+
+        .choice-btn:active {
+            transform: scale(0.95);
+        }
+
+        .result-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        .result-screen.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .result-message {
+            font-size: 4rem;
+            font-weight: bold;
+            margin-bottom: 30px;
+            text-align: center;
+            text-shadow: 0 0 20px currentColor;
+        }
+
+        .win {
+            color: #4ade80;
+        }
+
+        .lose {
+            color: #f87171;
+        }
+
+        .draw {
+            color: #fbbf24;
+        }
+
+        .restart-btn {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            background: linear-gradient(45deg, #4cc9f0, #4361ee);
+            border: none;
+            border-radius: 50px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .restart-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+        }
+
+        .loading-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            z-index: 100;
+            transition: opacity 1s ease;
+        }
+
+        .loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-spinner {
+            width: 80px;
+            height: 80px;
+            border: 5px solid rgba(255, 255, 255, 0.1);
+            border-top: 5px solid #4cc9f0;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 30px;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-text {
+            font-size: 1.5rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+
+        .streak-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 15px;
+            padding: 10px 20px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .streak-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-bottom: 3px;
+        }
+
+        .streak-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #fbbf24;
+        }
+
+        @media (max-width: 768px) {
+            .choice-btn {
+                width: 60px;
+                height: 60px;
+                font-size: 1.8rem;
+            }
+
+            .result-message {
+                font-size: 2.5rem;
+            }
+
+            .score-value {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="gameContainer">
+        <div class="loading-screen" id="loadingScreen">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">LOADING ASSETS...</div>
+        </div>
+
+        <div class="ui-overlay">
+            <div class="score-board">
+                <div class="score-item">
+                    <div class="score-label">PLAYER</div>
+                    <div class="score-value player-score" id="playerScore">0</div>
+                </div>
+                <div class="score-item">
+                    <div class="score-label">COMPUTER</div>
+                    <div class="score-value computer-score" id="computerScore">0</div>
+                </div>
+            </div>
+
+            <div class="streak-display">
+                <div class="streak-label">WIN STREAK</div>
+                <div class="streak-value" id="streakValue">0</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="choice-btn" id="rockBtn">✊</div>
+            <div class="choice-btn" id="paperBtn">✋</div>
+            <div class="choice-btn" id="scissorsBtn">✌️</div>
+        </div>
+
+        <div class="result-screen" id="resultScreen">
+            <div class="result-message" id="resultMessage">YOU WIN!</div>
+            <button class="restart-btn" id="restartBtn">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        // Main variables
+        let scene, camera, renderer, composer;
+        let rock, paper, scissors;
+        let playerScore = 0;
+        let computerScore = 0;
+        let currentStreak = 0;
+        let playerChoice = null;
+        let computerChoice = null;
+        let gameActive = true;
+        let clock = new THREE.Clock();
+
+        // DOM Elements
+        const loadingScreen = document.getElementById('loadingScreen');
+        const playerScoreEl = document.getElementById('playerScore');
+        const computerScoreEl = document.getElementById('computerScore');
+        const streakValueEl = document.getElementById('streakValue');
+        const resultScreen = document.getElementById('resultScreen');
+        const resultMessage = document.getElementById('resultMessage');
+        const restartBtn = document.getElementById('restartBtn');
+        const rockBtn = document.getElementById('rockBtn');
+        const paperBtn = document.getElementById('paperBtn');
+        const scissorsBtn = document.getElementById('scissorsBtn');
+
+        // Initialize the game
+        function init() {
+            // Create scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a1a);
+            scene.fog = new THREE.Fog(0x0a0a1a, 15, 30);
+
+            // Create camera
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 2, 5);
+
+            // Create renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, canvas: document.createElement('canvas') });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            document.getElementById('gameContainer').appendChild(renderer.domElement);
+
+            // Add post-processing
+            composer = new THREE.EffectComposer(renderer);
+            const renderPass = new THREE.RenderPass(scene, camera);
+            composer.addPass(renderPass);
+
+            const bloomPass = new THREE.UnrealBloomPass(
+                new THREE.Vector2(window.innerWidth, window.innerHeight),
+                1.5,
+                0.4,
+                0.85
+            );
+            bloomPass.threshold = 0.2;
+            bloomPass.strength = 1.5;
+            bloomPass.radius = 0.5;
+            composer.addPass(bloomPass);
+
+            // Add lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(5, 10, 7);
+            directionalLight.castShadow = true;
+            scene.add(directionalLight);
+
+            const pointLight = new THREE.PointLight(0x4cc9f0, 1, 100);
+            pointLight.position.set(0, 5, 5);
+            scene.add(pointLight);
+
+            // Add environment
+            addEnvironment();
+
+            // Create game objects
+            createGameObjects();
+
+            // Setup event listeners
+            setupEventListeners();
+
+            // Start animation loop
+            animate();
+
+            // Hide loading screen after a delay to simulate asset loading
+            setTimeout(() => {
+                loadingScreen.classList.add('hidden');
+            }, 2000);
+        }
+
+        // Add environment elements
+        function addEnvironment() {
+            // Floor
+            const floorGeometry = new THREE.PlaneGeometry(20, 20);
+            const floorMaterial = new THREE.MeshStandardMaterial({
+                color: 0x1e1e2e,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Grid helper
+            const gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x222222);
+            gridHelper.position.y = -1.99;
+            scene.add(gridHelper);
+
+            // Background particles
+            const particleCount = 500;
+            const particles = new THREE.BufferGeometry();
+            const posArray = new Float32Array(particleCount * 3);
+
+            for (let i = 0; i < particleCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 50;
+            }
+
+            particles.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+
+            const particleMaterial = new THREE.PointsMaterial({
+                color: 0x4cc9f0,
+                size: 0.1,
+                transparent: true
+            });
+
+            const particleSystem = new THREE.Points(particles, particleMaterial);
+            scene.add(particleSystem);
+        }
+
+        // Create game objects
+        function createGameObjects() {
+            // Rock
+            const rockGeometry = new THREE.DodecahedronGeometry(0.8, 0);
+            const rockMaterial = new THREE.MeshStandardMaterial({
+                color: 0x8d6e63,
+                roughness: 0.9,
+                metalness: 0.1
+            });
+            rock = new THREE.Mesh(rockGeometry, rockMaterial);
+            rock.position.set(-3, 0, 0);
+            rock.castShadow = true;
+            scene.add(rock);
+
+            // Paper
+            const paperGeometry = new THREE.BoxGeometry(1.5, 0.1, 2);
+            const paperMaterial = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.3,
+                metalness: 0.1
+            });
+            paper = new THREE.Mesh(paperGeometry, paperMaterial);
+            paper.position.set(0, 0, 0);
+            paper.castShadow = true;
+            scene.add(paper);
+
+            // Scissors
+            const scissorGroup = new THREE.Group();
+
+            // First blade
+            const blade1Geometry = new THREE.BoxGeometry(0.2, 1.5, 0.1);
+            const blade1Material = new THREE.MeshStandardMaterial({ color: 0xc0c0c0 });
+            const blade1 = new THREE.Mesh(blade1Geometry, blade1Material);
+            blade1.position.set(0, 0.5, 0);
+            blade1.castShadow = true;
+            scissorGroup.add(blade1);
+
+            // Second blade
+            const blade2Geometry = new THREE.BoxGeometry(0.2, 1.5, 0.1);
+            const blade2 = new THREE.Mesh(blade2Geometry, blade1Material);
+            blade2.position.set(0, -0.5, 0);
+            blade2.rotation.z = Math.PI;
+            blade2.castShadow = true;
+            scissorGroup.add(blade2);
+
+            // Pivot
+            const pivotGeometry = new THREE.CylinderGeometry(0.2, 0.2, 0.2, 16);
+            const pivotMaterial = new THREE.MeshStandardMaterial({ color: 0x7f8c8d });
+            const pivot = new THREE.Mesh(pivotGeometry, pivotMaterial);
+            pivot.rotation.x = Math.PI / 2;
+            pivot.castShadow = true;
+            scissorGroup.add(pivot);
+
+            scissorGroup.position.set(3, 0, 0);
+            scissorGroup.castShadow = true;
+            scene.add(scissorGroup);
+            scissors = scissorGroup;
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            rockBtn.addEventListener('click', () => handlePlayerChoice('rock'));
+            paperBtn.addEventListener('click', () => handlePlayerChoice('paper'));
+            scissorsBtn.addEventListener('click', () => handlePlayerChoice('scissors'));
+            restartBtn.addEventListener('click', restartGame);
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        // Handle player choice
+        function handlePlayerChoice(choice) {
+            if (!gameActive) return;
+
+            playerChoice = choice;
+            computerChoice = getRandomChoice();
+            gameActive = false;
+
+            // Animate choices
+            animateChoices();
+
+            // Determine winner after delay
+            setTimeout(determineWinner, 2000);
+        }
+
+        // Get random computer choice
+        function getRandomChoice() {
+            const choices = ['rock', 'paper', 'scissors'];
+            return choices[Math.floor(Math.random() * choices.length)];
+        }
+
+        // Animate choices
+        function animateChoices() {
+            // Reset positions
+            rock.position.set(-3, 0, 0);
+            paper.position.set(0, 0, 0);
+            scissors.position.set(3, 0, 0);
+
+            // Animate player choice to center
+            const playerObject = getObjectByChoice(playerChoice);
+            const tweenPlayer = new TWEEN.Tween(playerObject.position)
+                .to({ x: 0, y: 1, z: 0 }, 1000)
+                .easing(TWEEN.Easing.Back.Out)
+                .start();
+
+            // Animate computer choice to center from opposite side
+            const computerObject = getObjectByChoice(computerChoice);
+            computerObject.position.set(
+                computerObject.position.x > 0 ? -3 : 3,
+                0,
+                0
+            );
+
+            const tweenComputer = new TWEEN.Tween(computerObject.position)
+                .to({ x: 0, y: -1, z: 0 }, 1000)
+                .easing(TWEEN.Easing.Back.Out)
+                .start();
+
+            // Add rotation animations
+            const rotatePlayer = new TWEEN.Tween(playerObject.rotation)
+                .to({ y: Math.PI * 2 }, 1000)
+                .start();
+
+            const rotateComputer = new TWEEN.Tween(computerObject.rotation)
+                .to({ y: Math.PI * 2 }, 1000)
+                .start();
+        }
+
+        // Get object by choice
+        function getObjectByChoice(choice) {
+            switch (choice) {
+                case 'rock': return rock;
+                case 'paper': return paper;
+                case 'scissors': return scissors;
+            }
+        }
+
+        // Determine winner
+        function determineWinner() {
+            let result = '';
+
+            if (playerChoice === computerChoice) {
+                result = 'draw';
+            } else if (
+                (playerChoice === 'rock' && computerChoice === 'scissors') ||
+                (playerChoice === 'paper' && computerChoice === 'rock') ||
+                (playerChoice === 'scissors' && computerChoice === 'paper')
+            ) {
+                result = 'win';
+            } else {
+                result = 'lose';
+            }
+
+            // Update scores
+            if (result === 'win') {
+                playerScore++;
+                currentStreak++;
+            } else if (result === 'lose') {
+                computerScore++;
+                currentStreak = 0;
+            }
+
+            // Update UI
+            playerScoreEl.textContent = playerScore;
+            computerScoreEl.textContent = computerScore;
+            streakValueEl.textContent = currentStreak;
+
+            // Show result
+            showResult(result);
+        }
+
+        // Show result screen
+        function showResult(result) {
+            resultScreen.classList.add('active');
+
+            switch (result) {
+                case 'win':
+                    resultMessage.textContent = 'YOU WIN!';
+                    resultMessage.className = 'result-message win';
+                    break;
+                case 'lose':
+                    resultMessage.textContent = 'COMPUTER WINS!';
+                    resultMessage.className = 'result-message lose';
+                    break;
+                case 'draw':
+                    resultMessage.textContent = 'DRAW!';
+                    resultMessage.className = 'result-message draw';
+                    break;
+            }
+        }
+
+        // Restart game
+        function restartGame() {
+            resultScreen.classList.remove('active');
+            gameActive = true;
+
+            // Reset positions with animation
+            const tweenRock = new TWEEN.Tween(rock.position)
+                .to({ x: -3, y: 0, z: 0 }, 800)
+                .easing(TWEEN.Easing.Back.Out)
+                .start();
+
+            const tweenPaper = new TWEEN.Tween(paper.position)
+                .to({ x: 0, y: 0, z: 0 }, 800)
+                .easing(TWEEN.Easing.Back.Out)
+                .start();
+
+            const tweenScissors = new TWEEN.Tween(scissors.position)
+                .to({ x: 3, y: 0, z: 0 }, 800)
+                .easing(TWEEN.Easing.Back.Out)
+                .start();
+
+            // Reset rotations
+            const resetRotation = new TWEEN.Tween(rock.rotation)
+                .to({ x: 0, y: 0, z: 0 }, 800)
+                .start();
+
+            const resetPaperRotation = new TWEEN.Tween(paper.rotation)
+                .to({ x: 0, y: 0, z: 0 }, 800)
+                .start();
+
+            const resetScissorsRotation = new TWEEN.Tween(scissors.rotation)
+                .to({ x: 0, y: 0, z: 0 }, 800)
+                .start();
+        }
+
+        // Handle window resize
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+
+            // Update tweens
+            TWEEN.update();
+
+            // Rotate objects slowly
+            if (gameActive) {
+                rock.rotation.y += 0.005;
+                paper.rotation.y += 0.003;
+                scissors.rotation.y += 0.007;
+            }
+
+            // Render scene
+            composer.render();
+        }
+
+        // Initialize the game when page loads
+        window.onload = init;
+    </script>
+
+    <!-- Include Tween.js for animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+</body>
+
+</html>
